@@ -40,18 +40,25 @@
 
 ```text
 ComfyUI/models/lightx2v/SekoTalk-H3-1125/
-  base/                                      # MiniMax-H3-Ref2VA-Diffusers
-  Sekotalk_H3_1125_bf16.pt
+  transformer_ref/config.json
+  vae/config.json
+  text_encoder/                              # config.json、视觉权重及其索引
+  audio_vae/                                 # 音频 VAE 配置和权重
+  processor/
+  tokenizer/
   quantized/
     Sekotalk_H3_1125_fp8_f32_accum.safetensors
     minimax_h3_text_encoder_fp8_sgl.safetensors
     minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors
 ```
 
-目录和文件均支持软链接。基座组件和 FP8 文件也可以直接放在所选模型目录的顶层。
-每个组件只有一个候选时会自动匹配，同类文件有多份时，连接 `LightX2V Quantization`
-并从对应下拉框选择。DiT 按文件名前缀与同版本的原始权重配对。
-可选的 AdaLN 缓存根目录为 `adaln/<原始 DiT 文件名去掉 .pt>/`，使用对应任务的四步缓存。
+三份 FP8 分别提供 DiT、文本编码器的语言部分和视频 VAE。参考图仍需要
+`text_encoder/` 下的视觉权重。`model.safetensors.index.json` 中的 `model.visual.*`
+必须指向包内实际存在的文件。音频 VAE 使用原始权重。此布局无需额外保存 BF16 DiT。
+专用 H3 Loader 的 `base_model` 填模型包名，`dit_original` 可留空。
+原有的 `base/` 布局也兼容。每个 FP8 组件只有一个候选时会自动匹配，同类文件有多份时，
+连接 `LightX2V Quantization` 并从对应下拉框选择。
+示例模型对应的可选四步 AdaLN 缓存放在 `adaln/Sekotalk_H3_1125_bf16/` 下。
 H3 Causal 的输出尺寸直接取自 **Inference Config** 的 `width` 和 `height`。
 示例设为 `fixed_shape`。封装器将宽高分别向下对齐到 32 的倍数。
 `fixed_area` 供 SekoTalk 的缩放模式使用。时长按 24 fps 换算并向上对齐到 22、39、56 等合法帧数。

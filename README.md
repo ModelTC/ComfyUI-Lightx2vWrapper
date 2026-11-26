@@ -45,20 +45,28 @@ The example runs in the ComfyUI process through **Config Combiner V3** and
 
 ```text
 ComfyUI/models/lightx2v/SekoTalk-H3-1125/
-  base/                                      # MiniMax-H3-Ref2VA-Diffusers
-  Sekotalk_H3_1125_bf16.pt
+  transformer_ref/config.json
+  vae/config.json
+  text_encoder/                              # config.json, vision weights and index
+  audio_vae/                                 # audio VAE config and weights
+  processor/
+  tokenizer/
   quantized/
     Sekotalk_H3_1125_fp8_f32_accum.safetensors
     minimax_h3_text_encoder_fp8_sgl.safetensors
     minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors
 ```
 
-Directories and checkpoints can be symlinks. The base model components and FP8
-files can also live directly in the package root. Each component is selected
-automatically when there is one candidate. For multiple candidates, connect
-**LightX2V Quantization** and select the file for that component. The FP8 DiT
-is paired with the original DiT by filename prefix. Optionally put the model's
-four-step AdaLN cache under `adaln/<original DiT stem>/` for the selected task.
+The three FP8 files supply the DiT, language encoder and video VAE. Reference
+images also need the vision weights under `text_encoder/`. Its
+`model.safetensors.index.json` must map each `model.visual.*` tensor to a file
+in that directory. The audio VAE uses its original weights. The FP8 package
+can run without a BF16 DiT. In the dedicated H3 Loader, set `base_model` to
+the package name and leave `dit_original` blank. Existing packages with a
+`base/` directory are also supported. Each FP8 component is selected automatically
+when there is one candidate. For multiple candidates, connect **LightX2V
+Quantization** and select the file for that component. For the example model,
+the optional four-step AdaLN cache goes under `adaln/Sekotalk_H3_1125_bf16/`.
 For H3 Causal, pass the desired `width` and `height` to **Inference Config**.
 The example uses `fixed_shape`. The wrapper rounds each dimension down to a
 multiple of 32. The `fixed_area` preset applies to SekoTalk resize modes.

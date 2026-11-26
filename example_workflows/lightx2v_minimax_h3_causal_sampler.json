@@ -33,12 +33,12 @@
       },
       "widgets_values": [
         "refa2v",
-        "SekoTalk-H3-1125/base",
-        "SekoTalk-H3-1125/Sekotalk_H3_1125_bf16.pt",
+        "SekoTalk-H3-1125",
+        "",
         "SekoTalk-H3-1125/quantized/Sekotalk_H3_1125_fp8_f32_accum.safetensors",
         "SekoTalk-H3-1125/quantized/minimax_h3_text_encoder_fp8_sgl.safetensors",
         "SekoTalk-H3-1125/quantized/minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors",
-        "SekoTalk-H3-1125/adaln/Sekotalk_H3_1125_bf16"
+        ""
       ]
     },
     {

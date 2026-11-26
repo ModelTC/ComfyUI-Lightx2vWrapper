@@ -34,7 +34,8 @@ def _startup_config(task, base_model, dit_original, dit_fp8, text_encoder_fp8, v
     config = json.loads((_PRESETS / f"{task}_realtime_768p_fp8_sp4.json").read_text())
     config.pop("parallel")
     for key, value in (
-        ("dit_original_ckpt", dit_original),
+        # The causal runner requires a checkpoint path even when it loads only the FP8 DiT.
+        ("dit_original_ckpt", dit_original.strip() or dit_fp8),
         ("dit_quantized_ckpt", dit_fp8),
         ("text_encoder_quantized_ckpt", text_encoder_fp8),
         ("video_vae_quantized_ckpt", video_vae_fp8),
@@ -91,15 +92,15 @@ def package_startup_config(inference, quantization):
     dit = Path(selected["dit_fp8"])
     prefix = dit.name[: -len("_fp8_f32_accum.safetensors")]
     originals = {p for parent in (package, dit.parent) for p in (parent / f"{prefix}_bf16.pt", parent / f"{prefix}.pt") if p.is_file()}
-    if len(originals) != 1:
-        raise ValueError(f"Expected one matching original DiT named {prefix}_bf16.pt or {prefix}.pt beside {dit.name} or in {package}")
-    original = originals.pop()
+    if len(originals) > 1:
+        raise ValueError(f"Multiple matching original DiTs for {dit.name}: {', '.join(str(p) for p in sorted(originals))}")
+    original = next(iter(originals), None)
     task = inference["task"]
-    cache = package / "adaln" / original.stem
+    cache = package / "adaln" / (original.stem if original else f"{prefix}_bf16")
     # The upstream causal cache name contains the schedule, but no checkpoint identity.
     profile = f"{task}_04steps_shift_5.0_3.0"
     cached = (cache / "minimax_h3_causal" / profile / "manifest.json").is_file() and inference["infer_steps"] == 4
-    config = _startup_config(task, str(base), str(original), **selected, adaln_cache_dir=str(cache) if cached else "")
+    config = _startup_config(task, str(base), str(original or dit), **selected, adaln_cache_dir=str(cache) if cached else "")
     config["infer_steps"] = inference["infer_steps"]
     config["attn_type"] = inference["attention_type"]
     return config
@@ -119,11 +120,11 @@ class LightX2VMiniMaxH3CausalLoader:
         return {
             "required": {
                 "task": (["refa2v", "refa2av"], {"tooltip": "Use driving audio (refa2v) or generate audio from a voice reference (refa2av)."}),
-                "base_model": ("STRING", {"default": "MiniMax-H3-Ref2VA-Diffusers"}),
-                "dit_original": ("STRING", {"default": "Sekotalk_H3_1125_bf16.pt"}),
-                "dit_fp8": ("STRING", {"default": "Sekotalk_H3_1125_fp8_f32_accum.safetensors"}),
-                "text_encoder_fp8": ("STRING", {"default": "minimax_h3_text_encoder_fp8_sgl.safetensors"}),
-                "video_vae_fp8": ("STRING", {"default": "minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors"}),
+                "base_model": ("STRING", {"default": "SekoTalk-H3-1125"}),
+                "dit_original": ("STRING", {"default": "", "tooltip": "Leave blank for a prequantized FP8 DiT."}),
+                "dit_fp8": ("STRING", {"default": "SekoTalk-H3-1125/quantized/Sekotalk_H3_1125_fp8_f32_accum.safetensors"}),
+                "text_encoder_fp8": ("STRING", {"default": "SekoTalk-H3-1125/quantized/minimax_h3_text_encoder_fp8_sgl.safetensors"}),
+                "video_vae_fp8": ("STRING", {"default": "SekoTalk-H3-1125/quantized/minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors"}),
             },
             "optional": {
                 "adaln_cache_dir": ("STRING", {"default": "", "tooltip": "Optional AdaLN cache root built for this exact checkpoint and task."}),
