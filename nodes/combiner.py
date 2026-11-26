@@ -90,6 +90,7 @@ class _BaseConfigCombiner:
                     "AUDIO",
                     {"tooltip": "Input audio for audio-driven generation for s2v or rs2v task"},
                 ),
+                "motions": ("STRING", {"default": "", "multiline": True, "tooltip": 'Optional H3 motion cues as JSON [{"frame":0,"text":"Nod."}]'}),
             },
         }
 
@@ -112,7 +113,51 @@ class _BaseConfigCombiner:
         talk_objects_config=None,
         image=None,
         audio=None,
+        motions="",
     ):
+        if isinstance(inference_config, InferenceConfig):
+            inference_config = inference_config.to_dict()
+        if isinstance(quantization_config, QuantizationConfig):
+            quantization_config = quantization_config.to_dict()
+        if inference_config.get("model_cls") == "minimax_h3_causal":
+            from .minimax_h3_causal import package_startup_config
+
+            if image is None or audio is None or not prompt.strip():
+                raise ValueError("MiniMax-H3 Causal requires a reference image, audio and a prompt")
+            if isinstance(teacache_config, TeaCacheConfig):
+                teacache_config = teacache_config.to_dict()
+            if talk_objects_config or (teacache_config and teacache_config.get("enable")):
+                raise ValueError("MiniMax-H3 Causal accepts reference images and one audio clip and uses its own causal KV cache")
+            startup = package_startup_config(inference_config, quantization_config)
+            if lora_chain:
+                raise ValueError("The H3 causal FP8 profile requires the LoRA to be merged before quantization")
+            memory = memory_config.to_dict() if isinstance(memory_config, MemoryOptimizationConfig) else (memory_config or {})
+            if memory.get("cpu_offload") or memory.get("lazy_load"):
+                raise ValueError("The upstream H3 causal runner requires resident DiT weights. Disable DiT CPU offload and lazy loading.")
+            if "vae_cpu_offload" in memory:
+                startup["vae_cpu_offload"] = memory["vae_cpu_offload"]
+            if "t5_cpu_offload" in memory:
+                startup["text_encoder_cpu_offload"] = memory["t5_cpu_offload"]
+            if "t5_offload_granularity" in memory:
+                startup["text_encoder_offload_granularity"] = memory["t5_offload_granularity"]
+            return (
+                {
+                    "model_cls": "minimax_h3_causal",
+                    "task": inference_config["task"],
+                    "h3_startup": startup,
+                    "reference_image": image,
+                    "audio": audio,
+                    "prompt": prompt,
+                    "seed": inference_config["seed"],
+                    "target_height": inference_config["height"],
+                    "target_width": inference_config["width"],
+                    "target_video_length": inference_config["video_length"],
+                    "motions": json.loads(motions) if motions.strip() else None,
+                    "unload_after_inference": memory.get("unload_after_inference", False),
+                },
+            )
+        if quantization_config and any(key in quantization_config for key in ("dit_fp8", "text_encoder_fp8", "video_vae_fp8")):
+            raise ValueError("The explicit H3 FP8 checkpoints require minimax_h3_causal. Select Auto for other model classes.")
         config = self._build_base_config(
             inference_config,
             prompt,

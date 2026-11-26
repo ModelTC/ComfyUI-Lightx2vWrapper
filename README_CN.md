@@ -19,6 +19,8 @@
 - [SekoTalk](example_workflows/lightx2v_seko_talk.json) 和[静态
   SekoTalk](example_workflows/lightx2v_seko_talk_static.json)
 - [多人 SekoTalk](example_workflows/lightx2v_seko_talk_multi_talk.json)
+- [MiniMax-H3 Causal](example_workflows/lightx2v_minimax_h3_causal.json) 单 H100 FP8 音视频生成
+- [MiniMax-H3 Causal Sampler](example_workflows/lightx2v_minimax_h3_causal_sampler.json) 使用专用 FP8 Loader，生成并预览带音轨的 MP4。若未为所选任务和权重生成 AdaLN 缓存，将 `adaln_cache_dir` 留空即可。
 - [SeedVR2](example_workflows/lightx2v_seedvr.json) 视频修复
 - [SwiftVR 图像](example_workflows/lightx2v_swiftvr_image.json) 和 [SwiftVR
   视频](example_workflows/lightx2v_swiftvr_video.json) 修复
@@ -26,6 +28,34 @@
   视频](example_workflows/lightx2v_da3_mono_video.json) 相对深度
 
 示例工作流会随封装器一起更新，可作为当前节点名称和连线方式的参考。
+
+### MiniMax-H3 Causal
+
+在 `LightX2V Inference Config` 里将 `model_cls` 设为 `minimax_h3_causal`，
+从 `model_name` 下拉框选择 `ComfyUI/models/lightx2v/` 下的模型目录。示例选择 `SekoTalk-H3-1125`。
+`refa2v` 让人物跟随输入音频说话，用 `refa2av` 将输入音频作为音色参考并生成新音轨。
+旧工作流保存的 `None` 也可以在只安装一套 H3 时自动匹配。
+示例通过 `Config Combiner V3 → Modular Inference V2` 在 ComfyUI 进程内运行，
+输出标准的 `IMAGE` 和 `AUDIO`，可直接接 `CreateVideo`（24 fps）和 `SaveVideo`。
+
+```text
+ComfyUI/models/lightx2v/SekoTalk-H3-1125/
+  base/                                      # MiniMax-H3-Ref2VA-Diffusers
+  Sekotalk_H3_1125_bf16.pt
+  quantized/
+    Sekotalk_H3_1125_fp8_f32_accum.safetensors
+    minimax_h3_text_encoder_fp8_sgl.safetensors
+    minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors
+```
+
+目录和文件均支持软链接。基座组件和 FP8 文件也可以直接放在所选模型目录的顶层。
+每个组件只有一个候选时会自动匹配，同类文件有多份时，连接 `LightX2V Quantization`
+并从对应下拉框选择。DiT 按文件名前缀与同版本的原始权重配对。
+可选的 AdaLN 缓存根目录为 `adaln/<原始 DiT 文件名去掉 .pt>/`，使用对应任务的四步缓存。
+H3 Causal 的输出尺寸直接取自 **Inference Config** 的 `width` 和 `height`。
+示例设为 `fixed_shape`。封装器将宽高分别向下对齐到 32 的倍数。
+`fixed_area` 供 SekoTalk 的缩放模式使用。时长按 24 fps 换算并向上对齐到 22、39、56 等合法帧数。
+H100 FP8 需要 SM90 FP8-F32 GEMM、`sgl-kernel` 和 FlashAttention 3。[Hopper 内核安装说明](lightx2v/lightx2v_kernel/nvidia/README.md)
 
 ## 安装
 
@@ -62,7 +92,7 @@ git submodule update --init --recursive
 - **LoRA：** `LightX2VLoRALoader`
 
 推理节点当前支持 `model_utils.support_model_cls_list` 中的 Wan 2.1/2.2
-变体、SekoTalk、Qwen Image 和 SeedVR2。旧 workflow 使用的 `*_distill`
+变体、MiniMax-H3 Causal、SekoTalk、Qwen Image 和 SeedVR2。旧 workflow 使用的 `*_distill`
 值仍作为兼容别名保留，构建 LightX2V runner 前会自动归一化。
 
 这些节点组共用一个常驻的 LightX2V GPU runner。Wan/SekoTalk 与

@@ -1,0 +1,255 @@
+{
+  "id": "0155e248-d905-4503-ab0d-51561dfba170",
+  "revision": 0,
+  "last_node_id": 5,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LightX2VMiniMaxH3CausalLoader",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        620,
+        215
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "LIGHTX2V_H3_CAUSAL_MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VMiniMaxH3CausalLoader"
+      },
+      "widgets_values": [
+        "refa2v",
+        "SekoTalk-H3-1125/base",
+        "SekoTalk-H3-1125/Sekotalk_H3_1125_bf16.pt",
+        "SekoTalk-H3-1125/quantized/Sekotalk_H3_1125_fp8_f32_accum.safetensors",
+        "SekoTalk-H3-1125/quantized/minimax_h3_text_encoder_fp8_sgl.safetensors",
+        "SekoTalk-H3-1125/quantized/minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors",
+        "SekoTalk-H3-1125/adaln/Sekotalk_H3_1125_bf16"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        40,
+        350
+      ],
+      "size": [
+        300,
+        310
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "seko_input.png",
+        "image"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "LoadAudio",
+      "pos": [
+        385,
+        350
+      ],
+      "size": [
+        275,
+        155
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadAudio"
+      },
+      "widgets_values": [
+        "seko_input.mp3",
+        null
+      ]
+    },
+    {
+      "id": 4,
+      "type": "LightX2VMiniMaxH3CausalSampler",
+      "pos": [
+        730,
+        110
+      ],
+      "size": [
+        395,
+        400
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "LIGHTX2V_H3_CAUSAL_MODEL",
+          "link": 1
+        },
+        {
+          "name": "reference_image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "filename",
+          "type": "STRING",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VMiniMaxH3CausalSampler"
+      },
+      "widgets_values": [
+        "A person looks toward the camera and speaks.",
+        512,
+        512,
+        56,
+        42,
+        "fixed",
+        "lightx2v_h3_causal/H3_sampler",
+        ""
+      ]
+    },
+    {
+      "id": 5,
+      "type": "LightX2VOutputVideoPreview",
+      "pos": [
+        1195,
+        110
+      ],
+      "size": [
+        365,
+        390
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "filename",
+          "type": "STRING",
+          "link": 4
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "filename",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VOutputVideoPreview"
+      },
+      "widgets_values": [
+        true,
+        false
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      4,
+      0,
+      "LIGHTX2V_H3_CAUSAL_MODEL"
+    ],
+    [
+      2,
+      2,
+      0,
+      4,
+      1,
+      "IMAGE"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      2,
+      "AUDIO"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.78,
+      "offset": [
+        35,
+        90
+      ]
+    }
+  },
+  "version": 0.4
+}

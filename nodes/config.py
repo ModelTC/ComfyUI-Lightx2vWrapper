@@ -7,7 +7,7 @@ from ..data_models import (
     QuantizationConfig,
     TeaCacheConfig,
 )
-from ..model_utils import scan_models, support_model_cls_list
+from ..model_utils import h3_fp8_choices, scan_models, support_model_cls_list
 
 
 class LightX2VInferenceConfig:
@@ -35,14 +35,14 @@ class LightX2VInferenceConfig:
                     available_models,
                     {
                         "default": available_models[0],
-                        "tooltip": "Select model from available models",
+                        "tooltip": "Select a package under models/lightx2v. For H3 Causal, None automatically selects the only installed H3 package.",
                     },
                 ),
                 "task": (
-                    ["t2v", "i2v", "s2v", "rs2v"],
+                    ["t2v", "i2v", "s2v", "rs2v", "refa2v", "refa2av"],
                     {
                         "default": "i2v",
-                        "tooltip": "Task: t2v text-to-video, i2v image-to-video, s2v image+audio-to-video, or rs2v reference-shot image+audio-to-video",
+                        "tooltip": "t2v: text to video. i2v: image to video. s2v / rs2v: image and audio to video / reference shot. H3 refa2v: animate with driving audio. H3 refa2av: generate audio from a voice reference.",
                     },
                 ),
                 "infer_steps": (
@@ -136,14 +136,14 @@ class LightX2VInferenceConfig:
                     ],
                     {
                         "default": "adaptive",
-                        "tooltip": "Resize policy: adaptive preserves the target area, fixed_shape uses the exact target size, and fixed-area/min-side modes preserve aspect ratio",
+                        "tooltip": "SekoTalk s2v/rs2v: adaptive selects a resolution bucket, fixed_shape uses height and width. MiniMax-H3 Causal always uses height and width.",
                     },
                 ),
                 "fixed_area": (
                     "STRING",
                     {
                         "default": "720p",
-                        "tooltip": "Fixed shape for input image, e.g., '720p', '480p', when resize_mode is 'keep_ratio_fixed_area' or 'fixed_min_side'",
+                        "tooltip": "SekoTalk s2v/rs2v resolution preset for keep_ratio_fixed_area or fixed_min_side (480p, 720p, 1080p). For MiniMax-H3 Causal, set width and height.",
                     },
                 ),
                 "segment_length": (
@@ -285,10 +285,11 @@ class LightX2VQuantization:
             for backend in quant_backends:
                 supported_quant_schemes.append(f"{schema}-{backend}")
 
+        checkpoints = h3_fp8_choices()
         return {
             "required": {
                 "dit_quant_scheme": (
-                    supported_quant_schemes,
+                    [*supported_quant_schemes, "fp8-f32-accum"],
                     {
                         "default": supported_quant_schemes[0],
                         "tooltip": "DIT model quantization precision",
@@ -315,7 +316,11 @@ class LightX2VQuantization:
                         "tooltip": "Adapter quantization precision",
                     },
                 ),
-            }
+            },
+            "optional": {
+                key: (options, {"default": "Auto", "tooltip": "H3 FP8 checkpoint. Auto selects the matching file in the selected model package."})
+                for key, options in checkpoints.items()
+            },
         }
 
     RETURN_TYPES = ("QUANT_CONFIG",)
@@ -329,6 +334,9 @@ class LightX2VQuantization:
         t5_quant_scheme,
         clip_quant_scheme,
         adapter_quant_scheme,
+        dit_fp8="Auto",
+        text_encoder_fp8="Auto",
+        video_vae_fp8="Auto",
     ):
         """Create quantization configuration."""
         config = QuantizationConfig(
@@ -337,7 +345,11 @@ class LightX2VQuantization:
             clip_quant_scheme=clip_quant_scheme,
             adapter_quant_scheme=adapter_quant_scheme,
         )
-        return (config.to_dict(),)
+        result = config.to_dict()
+        for key, filename in (("dit_fp8", dit_fp8), ("text_encoder_fp8", text_encoder_fp8), ("video_vae_fp8", video_vae_fp8)):
+            if filename != "Auto":
+                result[key] = filename
+        return (result,)
 
 
 class LightX2VMemoryOptimization:

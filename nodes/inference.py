@@ -140,6 +140,8 @@ class LightX2VModularInferenceV2:
         if _modern_build_startup_config is None or _modern_build_runner is None:
             raise RuntimeError("The installed LightX2V revision does not provide the modern startup API")
 
+        if "h3_startup" in config:
+            return _modern_build_startup_config(config["h3_startup"])
         startup_data = dict(config)
         startup_data["size"] = [
             int(config.get("target_height", config.get("height", 480))),
@@ -277,8 +279,17 @@ class LightX2VModularInferenceV2:
                         result_dict = current_runner.run_pipeline(config)
                 elif _modern_build_runner is not None and _modern_build_startup_config is not None:
                     request_data = self._build_modern_request(config, current_runner)
-                    input_info = current_runner.prepare_request(request_data)
-                    result_dict = current_runner.run_request(input_info)
+                    if config.get("model_cls") == "minimax_h3_causal":
+                        from .minimax_h3_causal import h3_media_paths
+
+                        with h3_media_paths(config["reference_image"], config["audio"]) as (paths, audio_path):
+                            request_data.update(image_path=paths, audio_path=audio_path)
+                            result_dict = current_runner.run_request(current_runner.prepare_request(request_data))
+                        result_dict["video"] = result_dict["video"][0].permute(0, 2, 3, 1).contiguous()
+                        result_dict["audio"] = {"waveform": result_dict["audio"], "sample_rate": result_dict["sampling_rate"]}
+                    else:
+                        input_info = current_runner.prepare_request(request_data)
+                        result_dict = current_runner.run_request(input_info)
                 else:
                     if _legacy_init_empty_input_info is None or _legacy_update_input_info_from_dict is None:
                         raise RuntimeError("No compatible LightX2V input-info API found in the installed LightX2V submodule")
