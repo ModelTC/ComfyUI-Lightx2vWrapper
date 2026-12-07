@@ -25,7 +25,7 @@ from .file_handlers import (
     ComfyUIFileResolver,
     MaskFileHandler,
 )
-from .model_utils import get_lora_full_path, get_model_full_path
+from .model_utils import auto_h3_package, get_lora_full_path, get_model_full_path
 
 
 class ConfigValidator:
@@ -34,6 +34,20 @@ class ConfigValidator:
     @staticmethod
     def validate_inference_config(config: InferenceConfig) -> InferenceConfig:
         """Validate and adjust inference configuration."""
+        if config.model_cls == "minimax_h3_causal":
+            from lightx2v.models.networks.minimax_h3.packing import CANVAS_MULTIPLE, FPS, align_num_frames
+
+            if config.task not in ("refa2v", "refa2av"):
+                raise ValueError("Select refa2v or refa2av for MiniMax-H3 Causal")
+            config.fps = FPS
+            config.video_length = align_num_frames(max(22, round(config.video_duration * FPS)))
+            config.height -= config.height % CANVAS_MULTIPLE
+            config.width -= config.width % CANVAS_MULTIPLE
+            if config.seed == -1:
+                config.seed = int(np.random.randint(0, 2**32 - 1))
+            return config
+        if config.task in ("refa2v", "refa2av"):
+            raise ValueError(f"Select minimax_h3_causal for {config.task}")
         # Ensure video length is valid
         if config.video_length < 16:
             logging.warning("Video length is too short, setting to 16")
@@ -98,7 +112,7 @@ class InferenceConfigBuilder:
     ) -> InferenceConfig:
         """Build inference configuration from parameters."""
         # Get model path
-        model_path = get_model_full_path(model_name)
+        model_path = auto_h3_package() if model_cls == "minimax_h3_causal" and model_name in (None, "None", "") else get_model_full_path(model_name)
 
         # Calculate video length from duration
         fps = 24 if model_cls == "hunyuan" else 16
@@ -347,7 +361,9 @@ class ConfigBuilder:
     @staticmethod
     def get_config_hash(config) -> str:
         """Hash the runner-construction-relevant config fields. Per-call fields are excluded."""
-        relevant = {k: getattr(config, k, default) for k, default in ConfigBuilder._HASH_FIELDS}
+        relevant = config.get("h3_startup") if isinstance(config, dict) else None
+        if relevant is None:
+            relevant = {k: getattr(config, k, default) for k, default in ConfigBuilder._HASH_FIELDS}
         return hashlib.md5(json.dumps(relevant, sort_keys=True).encode()).hexdigest()
 
 

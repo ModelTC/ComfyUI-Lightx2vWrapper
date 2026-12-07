@@ -20,6 +20,8 @@ The repository includes runnable workflow examples under
 - [SekoTalk](example_workflows/lightx2v_seko_talk.json) and [static
   SekoTalk](example_workflows/lightx2v_seko_talk_static.json)
 - [Multi-person SekoTalk](example_workflows/lightx2v_seko_talk_multi_talk.json)
+- [MiniMax-H3 Causal](example_workflows/lightx2v_minimax_h3_causal.json) FP8 audio-video generation on one H100
+- [MiniMax-H3 Causal Sampler](example_workflows/lightx2v_minimax_h3_causal_sampler.json) uses the dedicated FP8 Loader and previews the MP4 with its audio. Clear `adaln_cache_dir` if you have not built the optional cache for the selected task and checkpoint.
 - [SeedVR2](example_workflows/lightx2v_seedvr.json) video restoration
 - [SwiftVR image](example_workflows/lightx2v_swiftvr_image.json) and [SwiftVR
   video](example_workflows/lightx2v_swiftvr_video.json) restoration
@@ -28,6 +30,49 @@ The repository includes runnable workflow examples under
 
 The examples are versioned with the wrapper and are the best reference for
 current node names and connections.
+
+### MiniMax-H3 Causal
+
+In **LightX2V Inference Config**, set `model_cls` to `minimax_h3_causal` and
+select your directory under `ComfyUI/models/lightx2v/` in the `model_name` dropdown.
+The example selects `SekoTalk-H3-1125`.
+Use `refa2v` to drive the video with the input audio, or `refa2av` to generate
+audio from a voice reference. Older workflows saved with `None` automatically
+resolve the package when exactly one H3 package is installed.
+The example runs in the ComfyUI process through **Config Combiner V3** and
+**Modular Inference V2**. Connect its standard IMAGE and AUDIO outputs to
+**CreateVideo** at 24 fps and **SaveVideo**.
+
+```text
+ComfyUI/models/lightx2v/SekoTalk-H3-1125/
+  transformer_ref/config.json
+  vae/config.json
+  text_encoder/                              # config.json, vision weights and index
+  audio_vae/                                 # audio VAE config and weights
+  processor/
+  tokenizer/
+  quantized/
+    Sekotalk_H3_1125_fp8_f32_accum.safetensors
+    minimax_h3_text_encoder_fp8_sgl.safetensors
+    minimax_h3_video_vae_fp8_f16_accum_bias_fp16.safetensors
+```
+
+The three FP8 files supply the DiT, language encoder and video VAE. Reference
+images also need the vision weights under `text_encoder/`. Its
+`model.safetensors.index.json` must map each `model.visual.*` tensor to a file
+in that directory. The audio VAE uses its original weights. The FP8 package
+can run without a BF16 DiT. In the dedicated H3 Loader, set `base_model` to
+the package name and leave `dit_original` blank. Existing packages with a
+`base/` directory are also supported. Each FP8 component is selected automatically
+when there is one candidate. For multiple candidates, connect **LightX2V
+Quantization** and select the file for that component. For the example model,
+the optional four-step AdaLN cache goes under `adaln/Sekotalk_H3_1125_bf16/`.
+For H3 Causal, pass the desired `width` and `height` to **Inference Config**.
+The example uses `fixed_shape`. The wrapper rounds each dimension down to a
+multiple of 32. The `fixed_area` preset applies to SekoTalk resize modes.
+Duration is converted at 24 fps
+and rounded up to 22, 39, 56, or another valid frame count. The H100 profile
+requires SM90 FP8-F32 GEMM, `sgl-kernel` and FlashAttention 3. [Hopper kernel installation](lightx2v/lightx2v_kernel/nvidia/README.md)
 
 ## Installation
 
@@ -67,7 +112,7 @@ and place them under `ComfyUI/models/lightx2v/`.
 - **LoRA:** `LightX2VLoRALoader`.
 
 The inference node currently accepts the model classes exposed by
-`model_utils.support_model_cls_list`: Wan 2.1/2.2 variants, SekoTalk,
+`model_utils.support_model_cls_list`: Wan 2.1/2.2 variants, MiniMax-H3 Causal, SekoTalk,
 Qwen Image, and SeedVR2. The retired `*_distill` values remain selectable as
 compatibility aliases for saved ComfyUI workflows and are normalized before
 LightX2V's runner is built.

@@ -3,13 +3,23 @@
 from contextlib import contextmanager
 
 
+def configure_runner_memory(runner):
+    config = getattr(runner, "config", None)
+    if config and config.get("model_cls") == "minimax_h3_causal" and not config.get("parallel") and not config.get("use_compile"):
+        from ._h3_causal_memory import ComfyH3Scheduler
+
+        runner.scheduler = ComfyH3Scheduler(config)
+        runner.model.set_scheduler(runner.scheduler)
+    return runner
+
+
 def build_runner(startup_data):
     """Build a resident LightX2V runner from deployment-time settings."""
     from ..lightx2v.lightx2v.models.runners.runner_factory import build_runner as _build_runner
     from ..lightx2v.lightx2v.utils.set_config import build_startup_config
 
     startup_config = build_startup_config(dict(startup_data))
-    return _build_runner(startup_config)
+    return configure_runner_memory(_build_runner(startup_config))
 
 
 @contextmanager

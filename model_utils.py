@@ -29,6 +29,54 @@ def scan_models() -> List[str]:
     return ["None"] + models if models else ["None"]
 
 
+def h3_fp8_files(package: Path):
+    """Index FP8 files in this package without walking the sharded base model."""
+    files = {"dit_fp8": [], "text_encoder_fp8": [], "video_vae_fp8": []}
+    for directory in (package, package / "quantized"):
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.glob("*.safetensors")):
+            name = path.name.lower()
+            if "fp8" not in name or not path.is_file():
+                continue
+            if "text_encoder" in name and "sgl" in name:
+                files["text_encoder_fp8"].append(path)
+            elif "video_vae" in name:
+                files["video_vae_fp8"].append(path)
+            elif name.endswith("_fp8_f32_accum.safetensors"):
+                files["dit_fp8"].append(path)
+    return files
+
+
+def h3_fp8_choices():
+    root = get_model_base_path()
+    choices = {key: ["Auto"] for key in ("dit_fp8", "text_encoder_fp8", "video_vae_fp8")}
+    for package in sorted(root.iterdir()):
+        if package.is_dir() and package.name != "loras":
+            for key, paths in h3_fp8_files(package).items():
+                choices[key].extend(str(path.relative_to(root)) for path in paths)
+    return choices
+
+
+def h3_base_directory(package: Path):
+    for base in (package, package / "base", package / "MiniMax-H3-Ref2VA-Diffusers"):
+        if (base / "transformer_ref/config.json").is_file() and (base / "audio_vae").is_dir():
+            return base
+    return None
+
+
+def auto_h3_package():
+    root = get_model_base_path()
+    candidates = sorted(p.name for p in root.iterdir() if p.is_dir() and h3_base_directory(p) and h3_fp8_files(p)["dit_fp8"])
+    if len(candidates) == 1:
+        return str(root / candidates[0])
+    if candidates:
+        raise ValueError(f"Select model_name in LightX2V Inference Config. Available H3 packages: {', '.join(candidates)}")
+    raise FileNotFoundError(
+        f"No H3 causal package found under {root}. Add the Diffusers base and FP8 weights, or select a package to check its files."
+    )
+
+
 def support_model_cls_list() -> List[str]:
     """Return model classes understood by the bundled LightX2V revision.
 
@@ -46,6 +94,7 @@ def support_model_cls_list() -> List[str]:
         "wan2.2",
         "wan2.2_s2v",
         "qwen_image",
+        "minimax_h3_causal",
         "seedvr2",
         # Legacy workflow values; normalized before build_runner().
         "wan2.1_distill",

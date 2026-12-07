@@ -1,0 +1,437 @@
+{
+  "id": "0ba41c33-a9ae-4a71-a1a6-4e5eea8fe771",
+  "revision": 2,
+  "last_node_id": 8,
+  "last_link_id": 8,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LightX2VInferenceConfig",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        330,
+        510
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "inference_config",
+          "type": "INFERENCE_CONFIG",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VInferenceConfig"
+      },
+      "widgets_values": [
+        "minimax_h3_causal",
+        "SekoTalk-H3-1125",
+        "refa2v",
+        4,
+        42,
+        "fixed",
+        1.0,
+        1.0,
+        5,
+        512,
+        512,
+        2.3,
+        "flash_attn3",
+        "",
+        "fixed_shape",
+        "720p",
+        81,
+        5,
+        false
+      ]
+    },
+    {
+      "id": 2,
+      "type": "LightX2VQuantization",
+      "pos": [
+        0,
+        585
+      ],
+      "size": [
+        330,
+        240
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "quantization_config",
+          "type": "QUANT_CONFIG",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VQuantization"
+      },
+      "widgets_values": [
+        "Default",
+        "Default",
+        "Default",
+        "Default",
+        "Auto",
+        "Auto",
+        "Auto"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [
+        390,
+        0
+      ],
+      "size": [
+        300,
+        320
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "seko_input.png",
+        "image"
+      ]
+    },
+    {
+      "id": 4,
+      "type": "LoadAudio",
+      "pos": [
+        390,
+        400
+      ],
+      "size": [
+        300,
+        140
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadAudio"
+      },
+      "widgets_values": [
+        "seko_input.mp3",
+        null
+      ]
+    },
+    {
+      "id": 5,
+      "type": "LightX2VConfigCombinerV3",
+      "pos": [
+        760,
+        140
+      ],
+      "size": [
+        390,
+        420
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "inference_config",
+          "type": "INFERENCE_CONFIG",
+          "link": 1
+        },
+        {
+          "name": "teacache_config",
+          "type": "TEACACHE_CONFIG",
+          "link": null
+        },
+        {
+          "name": "quantization_config",
+          "type": "QUANT_CONFIG",
+          "link": 2
+        },
+        {
+          "name": "memory_config",
+          "type": "MEMORY_CONFIG",
+          "link": null
+        },
+        {
+          "name": "lora_chain",
+          "type": "LORA_CHAIN",
+          "link": null
+        },
+        {
+          "name": "talk_objects_config",
+          "type": "TALK_OBJECTS_CONFIG",
+          "link": null
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 3
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prepared_config",
+          "type": "PREPARED_CONFIG",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VConfigCombinerV3"
+      },
+      "widgets_values": [
+        "A person looks toward the camera and speaks.",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": 6,
+      "type": "LightX2VModularInferenceV2",
+      "pos": [
+        1210,
+        150
+      ],
+      "size": [
+        275,
+        110
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "prepared_config",
+          "type": "PREPARED_CONFIG",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LightX2VModularInferenceV2"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 7,
+      "type": "CreateVideo",
+      "pos": [
+        1550,
+        150
+      ],
+      "size": [
+        280,
+        238
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        24.0,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "SaveVideo",
+      "pos": [
+        1900,
+        150
+      ],
+      "size": [
+        315,
+        320
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "widgets_values": [
+        "video/LightX2V_H3",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "video/LightX2V_H3",
+        "format": "auto",
+        "format.codec": "auto"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      5,
+      0,
+      "INFERENCE_CONFIG"
+    ],
+    [
+      2,
+      2,
+      0,
+      5,
+      2,
+      "QUANT_CONFIG"
+    ],
+    [
+      3,
+      3,
+      0,
+      5,
+      6,
+      "IMAGE"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      7,
+      "AUDIO"
+    ],
+    [
+      5,
+      5,
+      0,
+      6,
+      0,
+      "PREPARED_CONFIG"
+    ],
+    [
+      6,
+      6,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ],
+    [
+      7,
+      6,
+      1,
+      7,
+      1,
+      "AUDIO"
+    ],
+    [
+      8,
+      7,
+      0,
+      8,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

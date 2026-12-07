@@ -164,6 +164,38 @@ class RunnerMemoryTests(unittest.TestCase):
         self.assertFalse(hasattr(runner, "restorer"))
         self.assertFalse(hasattr(runner, "vae_decoder"))
 
+    def test_free_evicts_h3_resources_from_a_still_referenced_runner(self):
+        encoder = Mock()
+        scheduler = types.SimpleNamespace(clear=Mock(), transformer_infer=object())
+        config = {"model_cls": "minimax_h3_causal"}
+        runner = types.SimpleNamespace(
+            config=config,
+            close=Mock(),
+            scheduler=scheduler,
+            model=object(),
+            text_encoders=[encoder],
+            video_vae=object(),
+            audio_vae=object(),
+            video_decode_graph=object(),
+            audio_decode_graph=object(),
+        )
+        self.build_runner.side_effect = None
+        self.build_runner.return_value = runner
+        handle = self.module.make_runner_handle(config)
+        self.module.install_comfyui_memory_hook()
+        sys.modules["comfy.model_management"].free_memory(100, types.SimpleNamespace(type="cuda"))
+
+        self.assertIsNone(handle["runner"])
+        runner.close.assert_called_once_with()
+        scheduler.clear.assert_called_once_with()
+        encoder.unload.assert_called_once_with()
+        self.assertIsNone(scheduler.transformer_infer)
+        self.assertIsNone(runner.scheduler)
+        self.assertFalse(hasattr(runner, "model"))
+        self.assertFalse(hasattr(runner, "text_encoders"))
+        for name in ("video_vae", "audio_vae", "video_decode_graph", "audio_decode_graph"):
+            self.assertIsNone(getattr(runner, name))
+
     def test_dispose_runner_recurses_into_rs2v_clips(self):
         child = types.SimpleNamespace(model=object(), vae_decoder=object())
         shot = types.SimpleNamespace(clip_generators={"rs2v_clip": child})
