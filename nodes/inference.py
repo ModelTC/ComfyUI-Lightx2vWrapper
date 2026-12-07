@@ -231,8 +231,10 @@ class LightX2VModularInferenceV2:
                     self.__class__._current_runner = ShotRS2VPipeline(shot_cfg)
                 else:
                     if _modern_build_runner is not None and _modern_build_startup_config is not None:
+                        from ._lightx2v_runner import configure_runner_memory
+
                         startup_config = self._build_modern_startup_config(config)
-                        self.__class__._current_runner = _modern_build_runner(startup_config)
+                        self.__class__._current_runner = configure_runner_memory(_modern_build_runner(startup_config))
                     else:
                         if _legacy_set_args2config is None or _legacy_auto_calc_config is None or _legacy_init_runner is None:
                             raise RuntimeError("No compatible LightX2V runner API found in the installed LightX2V submodule")

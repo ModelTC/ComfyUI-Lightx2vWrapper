@@ -40,10 +40,21 @@ def dispose_runner(runner):
     """Drop GPU modules even when an upstream callback still references runner."""
     if runner is None:
         return
-    if getattr(getattr(runner, "config", None), "get", lambda _key: None)("model_cls") == "depth_anything3":
+    model_cls = getattr(getattr(runner, "config", None), "get", lambda _key: None)("model_cls")
+    if model_cls == "depth_anything3":
         # DA3 owns captured CUDA Graph allocations in addition to its model.
         runner.close()
         return
+    if model_cls == "minimax_h3_causal":
+        runner.close()
+        if runner.scheduler is not None:
+            runner.scheduler.clear()
+            runner.scheduler.transformer_infer = None
+            runner.scheduler = None
+        for encoder in getattr(runner, "text_encoders", ()):
+            encoder.unload()
+        runner.video_vae = runner.audio_vae = None
+        runner.video_decode_graph = runner.audio_decode_graph = None
     children = getattr(runner, "clip_generators", None)
     if isinstance(children, dict):
         for child in children.values():
