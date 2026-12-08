@@ -1,14 +1,47 @@
 """Validated file-path inputs for native LightX2V media runners."""
 
+import os
+import threading
+import time
 from pathlib import Path
 
 import folder_paths
 
+_MAX_SCAN_ENTRIES = 1024
+_MAX_VIDEO_OPTIONS = 128
+_SCAN_SECONDS = 0.2
+_CACHE_SECONDS = 30
+_video_cache_lock = threading.Lock()
+_video_cache = None
+
+
+def _scan_video_options(input_dir):
+    files = []
+    deadline = time.monotonic() + _SCAN_SECONDS
+    try:
+        with os.scandir(input_dir) as entries:
+            for count, entry in enumerate(entries, start=1):
+                if folder_paths.filter_files_content_types([entry.name], ["video"]) and entry.is_file():
+                    files.append(entry.name)
+                if count >= _MAX_SCAN_ENTRIES or len(files) >= _MAX_VIDEO_OPTIONS or time.monotonic() >= deadline:
+                    break
+    except OSError:
+        # Return the entries already found if the input directory becomes unavailable.
+        pass
+    return sorted(files)
+
 
 def _input_video_files():
+    global _video_cache
     input_dir = folder_paths.get_input_directory()
-    files, _ = folder_paths.recursive_search(input_dir)
-    return sorted(folder_paths.filter_files_content_types(files, ["video"]))
+    with _video_cache_lock:
+        if _video_cache is not None:
+            directory, expires, files = _video_cache
+            if directory == input_dir and time.monotonic() < expires:
+                return list(files)
+        files = _scan_video_options(input_dir)
+        _video_cache = (input_dir, time.monotonic() + _CACHE_SECONDS, files)
+        return list(files)
 
 
 def resolve_input_video_path(filename) -> Path:
@@ -59,7 +92,7 @@ class LightX2VInputVideoPath:
                     _input_video_files(),
                     {
                         "video_upload": True,
-                        "tooltip": "Upload or select a video under ComfyUI input. The absolute path is resolved only while executing.",
+                        "tooltip": "Upload a video or select one from the top level of the input folder. Saved paths may include subfolders.",
                     },
                 )
             }
